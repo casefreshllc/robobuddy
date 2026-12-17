@@ -1,0 +1,5 @@
+build/
+dist/
+dmg-stage/
+.DS_Store
+selftest/

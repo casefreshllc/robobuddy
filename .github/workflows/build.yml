@@ -1,0 +1,199 @@
+name: Build
+
+# Every push: build the app and .dmg, start the built app for a self-test (it opens its
+# menu bar panel on each tab and the Settings window on each page while screenshots are
+# taken), and test the updater. Results go to the ci-selftest branch and the run's artifacts.
+#
+# A release (which Robobuddy's 1-click update offers) is published automatically when a push
+# to main has a VERSION that hasn't been released yet. To ship an update: bump VERSION.
+on:
+  push:
+    branches: ["**"]
+    paths-ignore: ["README.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version
+        id: ver
+        run: |
+          V="$(tr -d '[:space:]' < VERSION)"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "VERSION=$V" >> "$GITHUB_ENV"
+          mkdir -p selftest
+          swift --version
+
+      - name: Build app and .dmg
+        run: |
+          set -o pipefail
+          ./build.sh 2>&1 | tee selftest/build.txt
+
+      - name: Report build errors
+        if: failure()
+        run: |
+          [ -f selftest/build.txt ] || exit 0
+          python3 - <<'PY'
+          t = open("selftest/build.txt", encoding="utf-8", errors="replace").read().splitlines()
+          errs = [l for l in t if "error:" in l][:40]
+          text = "\n".join(errs or t[-40:]).replace("%", "%25").replace("\n", "%0A")
+          print(f"::error title=build::{text}")
+          PY
+
+      - name: Self-test the built app (panel tabs, Settings pages, screenshots, report)
+        run: |
+          APP="build/Robobuddy.app"
+          "$APP/Contents/MacOS/Robobuddy" > selftest/app_output.txt 2>&1 &
+          APP_PID=$!
+          sleep 3;  screencapture -x selftest/1_panel_launchkey.png || true
+          sleep 3;  screencapture -x selftest/2_panel_switchboard.png || true
+          sleep 3;  screencapture -x selftest/3_settings_general.png || true
+          sleep 3;  screencapture -x selftest/4_settings_launchkey.png || true
+          sleep 3;  screencapture -x selftest/5_settings_switchboard.png || true
+          for i in $(seq 1 20); do kill -0 $APP_PID 2>/dev/null || break; sleep 1; done
+          if kill -0 $APP_PID 2>/dev/null; then kill $APP_PID; echo "::error title=selftest::the app didn't quit by itself"; exit 1; fi
+          python3 - <<'PY'
+          import json, os, sys
+          def note(title, text):
+              text = (text or "(empty)")[-6000:].replace("%", "%25").replace("\r", "").replace("\n", "%0A")
+              print(f"::notice title={title}::{text}")
+          note("app-output", open("selftest/app_output.txt").read())
+          if not os.path.exists("selftest/report.json"):
+              print("::error title=selftest::no report.json (the app may have crashed on start)"); sys.exit(1)
+          r = json.load(open("selftest/report.json"))
+          note("selftest-report", json.dumps(r, indent=1))
+          p = []
+          for k in ["menu_bar_icon", "popover_shown", "popover_still_shown_after_tab_switch", "settings_window_shown",
+                    "app_icon_in_bundle", "activation_policy_regular_with_settings_open", "activation_policy_accessory_after_close"]:
+              if r.get(k) is not True: p.append(f"{k}: {r.get(k)!r}")
+          if r.get("hotkeys_registered") != 1 or r.get("hotkeys_failed"): p.append(f"hotkeys: {r.get('hotkeys_registered')} {r.get('hotkeys_failed')}")
+          want = {"Benchy (U1).3mf": "rule (U1) -> Preview",
+                  "Bracket (prusaxl).3MF": "rule (PrusaXL) -> TextEdit",
+                  "Plain part.3mf": "fallback -> Preview",
+                  "Disabled (Off).3mf": "fallback -> Preview",
+                  "photo (U1).jpg": "ignored"}
+          got = r.get("routing", {})
+          for k, v in want.items():
+              if got.get(k) != v: p.append(f"routing {k}: got {got.get(k)!r}, want {v!r}")
+          if not all(r.get("update_version_checks", {}).values()): p.append(f"version checks: {r.get('update_version_checks')}")
+          if r.get("version") != os.environ["VERSION"]: p.append(f"version {r.get('version')}")
+          if p: print("::error title=selftest::" + "%0A".join(p)); sys.exit(1)
+          print("Self-test passed")
+          PY
+        env:
+          ROBOBUDDY_SELF_TEST: ${{ github.workspace }}/selftest
+
+      # The updater's last step: replace an installed copy of the app with the one in a .dmg
+      # and reopen it. Uses a copy in a temporary "Applications" folder.
+      - name: Self-test the updater
+        timeout-minutes: 5
+        run: |
+          set -e
+          T="$RUNNER_TEMP/updtest"; rm -rf "$T"; mkdir -p "$T/Applications" "$T/new"
+          OLD_APP="$T/Applications/Robobuddy.app"
+          ditto build/Robobuddy.app "$OLD_APP"
+          ditto build/Robobuddy.app "$T/new/Robobuddy.app"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 9.9.9" "$T/new/Robobuddy.app/Contents/Info.plist"
+          codesign --force --deep -s - "$T/new/Robobuddy.app"
+          hdiutil create -quiet -volname "Update" -srcfolder "$T/new" -ov -format UDZO "$T/update.dmg"
+          python3 - "$T/install_update.sh" <<'PY'
+          import re, sys, textwrap
+          src = open("Sources/Updater.swift").read()
+          body = re.search(r'macScript = #"""\n(.*?)\n\s*"""#', src, re.S).group(1)
+          open(sys.argv[1], "w").write(textwrap.dedent(body) + "\n")
+          PY
+          sleep 30 & OLDPID=$!
+          ( sleep 3; kill $OLDPID ) &
+          # The reopened copy is told to self-test so it quits by itself.
+          ROBOBUDDY_SELF_TEST="$T/reopened" bash "$T/install_update.sh" "$OLDPID" "$OLD_APP" "$T/update.dmg"
+          V=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$OLD_APP/Contents/Info.plist")
+          sleep 5
+          pkill -f "$T/Applications/Robobuddy.app" || true
+          [ "$V" = "9.9.9" ] || { echo "::error title=updater::app wasn't replaced (version $V)"; exit 1; }
+          [ ! -e "$OLD_APP.updating-old" ] || { echo "::error title=updater::old copy left behind"; exit 1; }
+          [ ! -e "$T/update.dmg" ] || { echo "::error title=updater::downloaded .dmg not cleaned up"; exit 1; }
+          echo "Updater self-test passed (now $V)" | tee selftest/updater.txt
+
+      - name: Share results on the ci-selftest branch
+        if: always()
+        run: |
+          [ -d selftest ] || exit 0
+          rm -rf /tmp/res && mkdir -p /tmp/res && cp -R selftest/. /tmp/res/
+          cd /tmp/res
+          git init -q -b ci-selftest
+          git add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com \
+            commit -q -m "Self-test for ${GITHUB_SHA} (${GITHUB_REF_NAME}) result=${{ job.status }}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-selftest
+
+      - name: Save .dmg
+        uses: actions/upload-artifact@v4
+        with:
+          name: Robobuddy-dmg
+          path: dist/*.dmg
+          if-no-files-found: error
+
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: mac
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.mac.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Skip if this version is already released
+        id: exists
+        run: |
+          if gh release view "v$VERSION" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Version $VERSION is already released; bump VERSION to publish an update."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/download-artifact@v4
+        if: steps.exists.outputs.skip != 'true'
+        with:
+          name: Robobuddy-dmg
+          path: out
+
+      # The 1-click update reads latest.json from the newest release: the version, where to
+      # get the .dmg, and its SHA-256 fingerprint (Robobuddy refuses a download that doesn't match).
+      - name: Describe this release for the in-app updater
+        if: steps.exists.outputs.skip != 'true'
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, glob
+          v, repo = os.environ["VERSION"], os.environ["GITHUB_REPOSITORY"]
+          base = f"https://github.com/{repo}/releases/download/v{v}"
+          path = glob.glob("out/*.dmg")[0]
+          info = {"version": v, "notes_url": f"https://github.com/{repo}/releases/tag/v{v}",
+                  "mac": {"url": f"{base}/{os.path.basename(path)}",
+                          "sha256": hashlib.sha256(open(path, "rb").read()).hexdigest()}}
+          json.dump(info, open("out/latest.json", "w"), indent=2)
+          print(json.dumps(info, indent=2))
+          PY
+
+      - name: Publish release
+        if: steps.exists.outputs.skip != 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION }}
+          target_commitish: ${{ github.sha }}
+          name: Robobuddy ${{ env.VERSION }}
+          body: |
+            Download **Robobuddy-${{ env.VERSION }}.dmg**, open it and drag Robobuddy into Applications. Runs on Apple silicon and Intel Macs (macOS 13 or newer).
+
+            Already installed? Click **Update** in Robobuddy's menu bar panel, or Settings → General → Check for Updates.
+          files: |
+            out/*.dmg
+            out/latest.json
+          fail_on_unmatched_files: true
+          make_latest: true
