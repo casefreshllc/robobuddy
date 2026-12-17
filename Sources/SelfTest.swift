@@ -56,7 +56,11 @@ enum SelfTest {
             if let data = try? JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys]) {
                 try? data.write(to: url)
             }
-            NSApp.terminate(nil)
+            // Quit the way an update does, with the panel and Settings open, so the build
+            // can check that nothing keeps Robobuddy from closing.
+            app.showSettings(.general)
+            app.showPopover()
+            UpdateController.shared.quitForUpdate()
         }
     }
 

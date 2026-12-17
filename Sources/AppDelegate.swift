@@ -165,6 +165,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func closeSettings() { settingsWindow?.close() }
 
+    /// Closes the panel, Settings and the shortcut recorder (before quitting for an update).
+    func closeEverything() {
+        popover.performClose(nil)
+        ShortcutRecorder.shared.cancel()
+        settingsWindow?.close()
+    }
+
     func windowWillClose(_ notification: Notification) {
         guard (notification.object as? NSWindow) === settingsWindow else { return }
         // Keep running in the menu bar; just drop out of the Dock.

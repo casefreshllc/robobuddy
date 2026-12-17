@@ -398,6 +398,9 @@ final class ShortcutRecorder: NSObject, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) { finish(.cancelled) }
+
+    /// Stops recording without changing anything.
+    func cancel() { if isRecording { finish(.cancelled) } }
 }
 
 // MARK: - Adding apps

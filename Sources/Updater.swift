@@ -217,7 +217,7 @@ final class UpdateController: ObservableObject {
         lastResult = "Installing \(info.version)…"
         do {
             if try Updater.install(dmg: dmg) {
-                NSApp.terminate(nil)
+                quitForUpdate()
             } else {
                 installing = false
                 lastResult = "Drag the new Robobuddy from the window that opened into Applications."
@@ -225,6 +225,21 @@ final class UpdateController: ObservableObject {
         } catch {
             failed(error.localizedDescription)
         }
+    }
+
+    /// Quit so the update can be installed (same fix as HammerSlip 2.1.2). Open windows,
+    /// the panel and any alert are closed first, because macOS won't quit an app while one is
+    /// showing, and if anything still keeps Robobuddy open it exits anyway after a few
+    /// seconds, so the update never waits.
+    func quitForUpdate() {
+        if NSApp.modalWindow != nil { NSApp.abortModal() }
+        (NSApp.delegate as? AppDelegate)?.closeEverything()
+        for w in NSApp.windows where w.isVisible {
+            if let sheet = w.attachedSheet { w.endSheet(sheet) }
+            w.orderOut(nil)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { NSApp.terminate(nil) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { exit(0) }
     }
 
     private func failed(_ message: String) {
