@@ -1,0 +1,96 @@
+Building Robobuddy 1.0.2
+Sources/Updater.swift:183:55: warning: capture of 'self' with non-sendable type 'UpdateController?' in a '@Sendable' closure
+143 | 
+144 | /// What the popover and Settings show about updates. Everything here runs on the main thread.
+145 | final class UpdateController: ObservableObject {
+    |             `- note: class 'UpdateController' does not conform to the 'Sendable' protocol
+146 |     static let shared = UpdateController()
+147 | 
+    :
+181 |             do { info = try await Updater.check() } catch { err = error.localizedDescription }
+182 |             let i = info, e = err
+183 |             DispatchQueue.main.async { [weak self] in self?.checked(i, e, manual: manual) }
+    |                                                       `- warning: capture of 'self' with non-sendable type 'UpdateController?' in a '@Sendable' closure
+184 |         }
+185 |     }
+
+Sources/Updater.swift:208:59: warning: capture of 'self' with non-sendable type 'UpdateController?' in a '@Sendable' closure
+143 | 
+144 | /// What the popover and Settings show about updates. Everything here runs on the main thread.
+145 | final class UpdateController: ObservableObject {
+    |             `- note: class 'UpdateController' does not conform to the 'Sendable' protocol
+146 |     static let shared = UpdateController()
+147 | 
+    :
+206 |             do {
+207 |                 let dmg = try await Updater.download(info)
+208 |                 DispatchQueue.main.async { [weak self] in self?.install(dmg, info) }
+    |                                                           `- warning: capture of 'self' with non-sendable type 'UpdateController?' in a '@Sendable' closure
+209 |             } catch {
+210 |                 let message = error.localizedDescription
+
+Sources/Updater.swift:211:59: warning: capture of 'self' with non-sendable type 'UpdateController?' in a '@Sendable' closure
+143 | 
+144 | /// What the popover and Settings show about updates. Everything here runs on the main thread.
+145 | final class UpdateController: ObservableObject {
+    |             `- note: class 'UpdateController' does not conform to the 'Sendable' protocol
+146 |     static let shared = UpdateController()
+147 | 
+    :
+209 |             } catch {
+210 |                 let message = error.localizedDescription
+211 |                 DispatchQueue.main.async { [weak self] in self?.failed(message) }
+    |                                                           `- warning: capture of 'self' with non-sendable type 'UpdateController?' in a '@Sendable' closure
+212 |             }
+213 |         }
+Sources/Updater.swift:183:55: warning: capture of 'self' with non-sendable type 'UpdateController?' in a '@Sendable' closure
+143 | 
+144 | /// What the popover and Settings show about updates. Everything here runs on the main thread.
+145 | final class UpdateController: ObservableObject {
+    |             `- note: class 'UpdateController' does not conform to the 'Sendable' protocol
+146 |     static let shared = UpdateController()
+147 | 
+    :
+181 |             do { info = try await Updater.check() } catch { err = error.localizedDescription }
+182 |             let i = info, e = err
+183 |             DispatchQueue.main.async { [weak self] in self?.checked(i, e, manual: manual) }
+    |                                                       `- warning: capture of 'self' with non-sendable type 'UpdateController?' in a '@Sendable' closure
+184 |         }
+185 |     }
+
+Sources/Updater.swift:208:59: warning: capture of 'self' with non-sendable type 'UpdateController?' in a '@Sendable' closure
+143 | 
+144 | /// What the popover and Settings show about updates. Everything here runs on the main thread.
+145 | final class UpdateController: ObservableObject {
+    |             `- note: class 'UpdateController' does not conform to the 'Sendable' protocol
+146 |     static let shared = UpdateController()
+147 | 
+    :
+206 |             do {
+207 |                 let dmg = try await Updater.download(info)
+208 |                 DispatchQueue.main.async { [weak self] in self?.install(dmg, info) }
+    |                                                           `- warning: capture of 'self' with non-sendable type 'UpdateController?' in a '@Sendable' closure
+209 |             } catch {
+210 |                 let message = error.localizedDescription
+
+Sources/Updater.swift:211:59: warning: capture of 'self' with non-sendable type 'UpdateController?' in a '@Sendable' closure
+143 | 
+144 | /// What the popover and Settings show about updates. Everything here runs on the main thread.
+145 | final class UpdateController: ObservableObject {
+    |             `- note: class 'UpdateController' does not conform to the 'Sendable' protocol
+146 |     static let shared = UpdateController()
+147 | 
+    :
+209 |             } catch {
+210 |                 let message = error.localizedDescription
+211 |                 DispatchQueue.main.async { [weak self] in self?.failed(message) }
+    |                                                           `- warning: capture of 'self' with non-sendable type 'UpdateController?' in a '@Sendable' closure
+212 |             }
+213 |         }
+build/Robobuddy.app/Contents/Info.plist: OK
+build/Robobuddy.app: replacing existing signature
+created: /Users/runner/work/robobuddy/robobuddy/dist/Robobuddy-1.0.2.dmg
+total 1584
+drwxr-xr-x   3 runner  staff      96 Dec 17 20:27 .
+drwxr-xr-x  15 runner  staff     480 Dec 17 20:27 ..
+-rw-r--r--@  1 runner  staff  810520 Dec 17 20:27 Robobuddy-1.0.2.dmg

@@ -1,0 +1,31 @@
+{
+  "activation_policy_accessory_after_close" : true,
+  "activation_policy_regular_with_settings_open" : true,
+  "app_icon_in_bundle" : true,
+  "hotkeys_failed" : [
+
+  ],
+  "hotkeys_registered" : 1,
+  "launchkey_apps" : [
+    "Calculator ⌃⌥C"
+  ],
+  "menu_bar_icon" : true,
+  "popover_shown" : true,
+  "popover_still_shown_after_tab_switch" : true,
+  "routing" : {
+    "Benchy (U1).3mf" : "rule (U1) -> Preview",
+    "Bracket (prusaxl).3MF" : "rule (PrusaXL) -> TextEdit",
+    "Disabled (Off).3mf" : "fallback -> Preview",
+    "photo (U1).jpg" : "ignored",
+    "Plain part.3mf" : "fallback -> Preview"
+  },
+  "settings_window_shown" : true,
+  "update_url" : "https:\/\/github.com\/casefreshllc\/robobuddy\/releases\/latest\/download\/latest.json",
+  "update_version_checks" : {
+    "1.0.0 not newer than 1.0.0" : true,
+    "1.0.1 newer than 1.0.0" : true,
+    "1.10.0 newer than 1.9.9" : true,
+    "v2.0 newer than 1.9" : true
+  },
+  "version" : "1.0.2"
+}
