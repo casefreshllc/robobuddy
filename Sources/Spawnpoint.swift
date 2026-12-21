@@ -65,8 +65,6 @@ final class Spawnpoint: ObservableObject {
     /// Robobuddy had the permission before. If it's gone now, an update made macOS forget it.
     @Published private(set) var wasTrusted = UserDefaults.standard.bool(forKey: "spawnpoint.wasTrusted")
     @Published private(set) var screens: [ScreenInfo] = []
-    /// The last few windows moved, newest first, for the panel.
-    @Published private(set) var recent: [String] = []
 
     private var started = false
     private var startedAt = Date()
@@ -312,24 +310,12 @@ final class Spawnpoint: ObservableObject {
     private func begin(_ app: NSRunningApplication, target: CGDirectDisplayID, why: String, seconds: Double, ignoreExisting: Bool) {
         let pid = app.processIdentifier
         watches[pid]?.finish()
-        let name = app.localizedName ?? "An app"
         let watch = WindowWatch(pid: pid, target: target, seconds: seconds)
-        watch.onFirstMove = { [weak self] in
-            let screen = Spawnpoint.screen(target)?.localizedName ?? "the other screen"
-            self?.log("\(name) → \(screen) (\(why))")
-        }
         watch.onFinish = { [weak self, weak watch] in
             if let watch, self?.watches[pid] === watch { self?.watches[pid] = nil }
         }
         watches[pid] = watch
         watch.start(ignoreExisting: ignoreExisting)
-    }
-
-    private func log(_ text: String) {
-        let f = DateFormatter()
-        f.dateFormat = "h:mm"
-        recent.insert("\(f.string(from: Date()))  \(text)", at: 0)
-        if recent.count > 5 { recent.removeLast(recent.count - 5) }
     }
 
     // MARK: Moving a window
@@ -411,13 +397,11 @@ private final class WindowWatch {
     let target: CGDirectDisplayID
     let deadline: Date
     let app: AXUIElement
-    var onFirstMove: (() -> Void)?
     var onFinish: (() -> Void)?
 
     private var observer: AXObserver?
     private var seen: [AXUIElement] = []
     private var timer: Timer?
-    private var moved = false
     private(set) var isActive = true
 
     init(pid: pid_t, target: CGDirectDisplayID, seconds: Double) {
@@ -472,10 +456,7 @@ private final class WindowWatch {
     /// Moves the window, then checks again a few times: some apps put a new window back where
     /// it was last time a moment after opening it.
     private func place(_ w: AXUIElement, check: Int) {
-        if Spawnpoint.moveIfNeeded(w, to: target), !moved {
-            moved = true
-            onFirstMove?()
-        }
+        Spawnpoint.moveIfNeeded(w, to: target)
         let delays: [Double] = [0.35, 1.0, 2.0]
         guard check < delays.count else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + delays[check]) { [weak self] in

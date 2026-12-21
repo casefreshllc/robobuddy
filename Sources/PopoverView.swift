@@ -345,20 +345,11 @@ struct SpawnpointTab: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            Card {
-                Text("Recently moved").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
-                if sp.recent.isEmpty {
-                    Text("Nothing yet").font(.system(size: 12)).foregroundStyle(.secondary)
-                }
-                ForEach(Array(sp.recent.enumerated()), id: \.offset) { _, line in
-                    Text(line).font(.system(size: 12)).lineLimit(1).truncationMode(.middle)
-                }
-                Button(action: openSettings) {
-                    Label("Apps to leave alone and more…", systemImage: "slider.horizontal.3")
-                        .font(.system(size: 12))
-                }
-                .buttonStyle(.link)
+            Button(action: openSettings) {
+                Label("Apps to leave alone and more…", systemImage: "slider.horizontal.3")
+                    .font(.system(size: 12))
             }
+            .buttonStyle(.link)
         }
     }
 }
