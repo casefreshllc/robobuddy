@@ -56,9 +56,11 @@ jobs:
           APP_PID=$!
           sleep 3;  screencapture -x selftest/1_panel_launchkey.png || true
           sleep 3;  screencapture -x selftest/2_panel_switchboard.png || true
-          sleep 3;  screencapture -x selftest/3_settings_general.png || true
-          sleep 3;  screencapture -x selftest/4_settings_launchkey.png || true
-          sleep 3;  screencapture -x selftest/5_settings_switchboard.png || true
+          sleep 3;  screencapture -x selftest/3_panel_spawnpoint.png || true
+          sleep 3;  screencapture -x selftest/4_settings_general.png || true
+          sleep 3;  screencapture -x selftest/5_settings_launchkey.png || true
+          sleep 3;  screencapture -x selftest/6_settings_switchboard.png || true
+          sleep 3;  screencapture -x selftest/7_settings_spawnpoint.png || true
           for i in $(seq 1 20); do kill -0 $APP_PID 2>/dev/null || break; sleep 1; done
           if kill -0 $APP_PID 2>/dev/null; then kill $APP_PID; echo "::error title=selftest::the app didn't quit by itself"; exit 1; fi
           python3 - <<'PY'
@@ -72,7 +74,7 @@ jobs:
           r = json.load(open("selftest/report.json"))
           note("selftest-report", json.dumps(r, indent=1))
           p = []
-          for k in ["menu_bar_icon", "popover_shown", "popover_still_shown_after_tab_switch", "settings_window_shown",
+          for k in ["menu_bar_icon", "popover_shown", "popover_still_shown_after_tab_switch", "popover_shown_spawnpoint_tab", "settings_window_shown",
                     "app_icon_in_bundle", "activation_policy_regular_with_settings_open", "activation_policy_accessory_after_close"]:
               if r.get(k) is not True: p.append(f"{k}: {r.get(k)!r}")
           if r.get("hotkeys_registered") != 1 or r.get("hotkeys_failed"): p.append(f"hotkeys: {r.get('hotkeys_registered')} {r.get('hotkeys_failed')}")
@@ -84,6 +86,9 @@ jobs:
           got = r.get("routing", {})
           for k, v in want.items():
               if got.get(k) != v: p.append(f"routing {k}: got {got.get(k)!r}, want {v!r}")
+          sp = r.get("spawnpoint_relocate") or {}
+          if len(sp) != 4 or not all(sp.values()): p.append(f"spawnpoint placement: {sp}")
+          if not r.get("spawnpoint_screens"): p.append("spawnpoint sees no screens")
           if not all(r.get("update_version_checks", {}).values()): p.append(f"version checks: {r.get('update_version_checks')}")
           if r.get("version") != os.environ["VERSION"]: p.append(f"version {r.get('version')}")
           if p: print("::error title=selftest::" + "%0A".join(p)); sys.exit(1)

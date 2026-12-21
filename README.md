@@ -23,6 +23,15 @@ Robobuddy replaces two earlier apps, **LaunchKey** and **Switchboard**, and brin
 - **Panel:** see each file type's status (**Active**, or **Not active** with a **Fix** button), turn rules on and off, and try a file name to see where it would go.
 - **Settings:** add and edit rules and file types, pick apps, and choose whether matching respects upper/lower case.
 
+### Spawnpoint: windows open on the screen you opened the app from
+
+- With more than one screen (say your laptop and an external display), an app's window opens on the screen you opened it from: the Dock you clicked, the screen Spotlight was showing on (Raycast and Alfred work too), or the Finder window you double-clicked in. Opened with a keyboard shortcut, it opens on the screen of the window you were working in.
+- An app that's already open counts too when it makes a new window right after a Dock click or Spotlight (a browser with no windows open, Finder). You can turn this part off.
+- A moved window keeps its size and its place on the screen (shrunk if the new screen is smaller), and a window that filled the old screen fills the new one. Windows already on the right screen and full-screen windows are left alone.
+- **Panel:** turn it on or off, see the permission status, your screens, and the last few windows moved.
+- **Settings:** choose apps to leave alone, and whether already-open apps count.
+- Needs **Accessibility** permission (System Settings → Privacy & Security → Accessibility) to move other apps' windows. Because Robobuddy isn't signed by Apple, macOS forgets this permission after each update; Robobuddy says so and its **Fix** button asks again.
+
 ## 1-click updates
 
 When a new version is out, the panel shows **Update**. Click it, and Robobuddy downloads the new version, checks its fingerprint, closes, replaces itself and opens again. Your settings are kept. You can also use **Settings → General → Check for Updates**.

@@ -3,9 +3,9 @@
 // checks the routing and update logic, writes report.json and quits. Never runs normally.
 //
 // Timeline (seconds after launch), matched by the screenshots in .github/workflows/build.yml:
-//   1  panel, LaunchKey tab        4  panel, Switchboard tab
-//   7  Settings → General          10 Settings → LaunchKey        13 Settings → Switchboard
-//   16 report written, app quits
+//   1  panel, LaunchKey tab        4  panel, Switchboard tab      7  panel, Spawnpoint tab
+//   10 Settings → General          13 Settings → LaunchKey        16 Settings → Switchboard
+//   19 Settings → Spawnpoint       22 report written, app quits
 
 import AppKit
 
@@ -25,14 +25,17 @@ enum SelfTest {
         at(2.5) { report["popover_shown"] = app.popoverShown }
         at(4) { PopoverState.shared.tab = .switchboard }
         at(5.5) { report["popover_still_shown_after_tab_switch"] = app.popoverShown }
-        at(7) {
+        at(7) { PopoverState.shared.tab = .spawnpoint }
+        at(8.5) { report["popover_shown_spawnpoint_tab"] = app.popoverShown }
+        at(10) {
             app.closePopover()
             app.showSettings(.general)
         }
-        at(8.5) { report["settings_window_shown"] = NSApp.windows.contains { $0.title == "Robobuddy Settings" && $0.isVisible } }
-        at(10) { SettingsState.shared.page = .launchKey }
-        at(13) { SettingsState.shared.page = .switchboard }
-        at(16) {
+        at(11.5) { report["settings_window_shown"] = NSApp.windows.contains { $0.title == "Robobuddy Settings" && $0.isVisible } }
+        at(13) { SettingsState.shared.page = .launchKey }
+        at(16) { SettingsState.shared.page = .switchboard }
+        at(19) { SettingsState.shared.page = .spawnpoint }
+        at(22) {
             report["version"] = AppInfo.version
             report["menu_bar_icon"] = app.hasMenuBarIcon
             report["app_icon_in_bundle"] = Bundle.main.url(forResource: "AppIcon", withExtension: "icns") != nil
@@ -40,6 +43,8 @@ enum SelfTest {
             report["hotkeys_failed"] = LaunchKeyStore.shared.failedNames
             report["launchkey_apps"] = LaunchKeyStore.shared.bindings.map { "\($0.name) \($0.shortcut?.label ?? "-")" }
             report["routing"] = routingChecks()
+            report["spawnpoint_relocate"] = Spawnpoint.selfTestChecks()
+            report["spawnpoint_screens"] = Spawnpoint.shared.screens.count
             report["update_version_checks"] = [
                 "1.0.1 newer than 1.0.0": Updater.isNewer("1.0.1", than: "1.0.0"),
                 "1.10.0 newer than 1.9.9": Updater.isNewer("1.10.0", than: "1.9.9"),

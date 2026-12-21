@@ -5,13 +5,14 @@ import SwiftUI
 import AppKit
 
 enum SettingsPage: String, CaseIterable, Identifiable {
-    case general, launchKey, switchboard
+    case general, launchKey, switchboard, spawnpoint
     var id: String { rawValue }
     var title: String {
         switch self {
         case .general: return "General"
         case .launchKey: return "LaunchKey"
         case .switchboard: return "Switchboard"
+        case .spawnpoint: return "Spawnpoint"
         }
     }
     var symbol: String {
@@ -19,9 +20,16 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .general: return "gearshape"
         case .launchKey: return "keyboard"
         case .switchboard: return "arrow.triangle.branch"
+        case .spawnpoint: return "display.2"
         }
     }
-    init(_ f: Feature) { self = f == .launchKey ? .launchKey : .switchboard }
+    init(_ f: Feature) {
+        switch f {
+        case .launchKey: self = .launchKey
+        case .switchboard: self = .switchboard
+        case .spawnpoint: self = .spawnpoint
+        }
+    }
 }
 
 final class SettingsState: ObservableObject {
@@ -69,6 +77,7 @@ struct SettingsView: View {
                 case .general: GeneralSettings()
                 case .launchKey: LaunchKeySettings()
                 case .switchboard: SwitchboardSettings()
+                case .spawnpoint: SpawnpointSettings()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -430,5 +439,69 @@ struct AppPickerButton: View {
             }
             .frame(minWidth: 160, alignment: .leading)
         }
+    }
+}
+
+// MARK: - Spawnpoint
+
+struct SpawnpointSettings: View {
+    @ObservedObject var store = SpawnpointStore.shared
+    @ObservedObject var sp = Spawnpoint.shared
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Open windows on the screen you open apps from", isOn: $store.enabled)
+                Toggle("Also when an app that's already open makes a new window from the Dock or Spotlight",
+                       isOn: $store.includeReopen)
+                    .disabled(!store.enabled)
+                SpawnpointPermissionRow()
+            } header: {
+                Text("Spawnpoint")
+            } footer: {
+                Text("Moving other apps' windows needs Accessibility permission. Because Robobuddy isn't signed by Apple, macOS forgets that permission after each update; click Fix when that happens.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+
+            Section {
+                if store.excludedApps.isEmpty {
+                    Text("None. Every app's windows follow you.").foregroundStyle(.secondary)
+                }
+                ForEach(store.excludedApps, id: \.self) { path in
+                    HStack(spacing: 10) {
+                        Image(nsImage: AppRef.icon(path)).resizable().frame(width: 20, height: 20)
+                        Text(AppRef.name(path))
+                        Spacer()
+                        Button(role: .destructive) {
+                            store.excludedApps.removeAll { $0 == path }
+                        } label: {
+                            Image(systemName: "trash")
+                        }
+                        .buttonStyle(.borderless)
+                        .help("Let Spawnpoint move this app's windows again")
+                    }
+                }
+                Button { store.addExcluded() } label: { Label("Add App…", systemImage: "plus") }
+            } header: {
+                Text("Apps to leave alone")
+            } footer: {
+                Text("Spawnpoint never moves these apps' windows.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+
+            Section("How the screen is picked") {
+                Text("""
+                Spawnpoint goes by the last thing you did before the app opened:
+                • Spotlight (or Raycast or Alfred): the screen it was showing on.
+                • A click (the Dock, Finder, Launchpad, a link): the screen you clicked on.
+                • A keyboard shortcut or anything else: the screen of the window you were working in.
+
+                Windows already on that screen aren't touched and full-screen windows are left alone. A moved window keeps its size and its place on the screen, and a window that filled the old screen fills the new one. Nothing happens with only one screen connected.
+                """)
+                .font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .formStyle(.grouped)
     }
 }

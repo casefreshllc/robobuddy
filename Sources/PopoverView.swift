@@ -6,13 +6,14 @@ import SwiftUI
 import AppKit
 
 enum Feature: String, CaseIterable, Identifiable {
-    case launchKey, switchboard
+    case launchKey, switchboard, spawnpoint
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .launchKey: return "LaunchKey"
         case .switchboard: return "Switchboard"
+        case .spawnpoint: return "Spawnpoint"
         }
     }
 
@@ -20,6 +21,7 @@ enum Feature: String, CaseIterable, Identifiable {
         switch self {
         case .launchKey: return "keyboard"
         case .switchboard: return "arrow.triangle.branch"
+        case .spawnpoint: return "display.2"
         }
     }
 
@@ -27,6 +29,7 @@ enum Feature: String, CaseIterable, Identifiable {
         switch self {
         case .launchKey: return "LaunchKey: open apps with keyboard shortcuts"
         case .switchboard: return "Switchboard: open files in the right app by name"
+        case .spawnpoint: return "Spawnpoint: open windows on the screen you opened the app from"
         }
     }
 }
@@ -57,6 +60,7 @@ struct PopoverView: View {
                 switch state.tab {
                 case .launchKey: LaunchKeyTab(close: close, openSettings: { openSettings(.launchKey) })
                 case .switchboard: SwitchboardTab(openSettings: { openSettings(.switchboard) })
+                case .spawnpoint: SpawnpointTab(openSettings: { openSettings(.spawnpoint) })
                 }
             }
             .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -301,6 +305,90 @@ struct RouteResult: View {
         HStack(spacing: 8) {
             Image(nsImage: AppRef.icon(path)).resizable().frame(width: 18, height: 18)
             Text(text).font(.system(size: 12))
+        }
+    }
+}
+
+// MARK: - Spawnpoint tab
+
+struct SpawnpointTab: View {
+    @ObservedObject var sp = Spawnpoint.shared
+    @ObservedObject var store = SpawnpointStore.shared
+    var openSettings: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionTitle(text: "Spawnpoint")
+            Card {
+                Toggle(isOn: $store.enabled) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Open windows on the screen you open apps from").font(.system(size: 13))
+                        Text("From the Dock, Spotlight, Finder or a shortcut.")
+                            .font(.system(size: 11)).foregroundStyle(.secondary)
+                    }
+                }
+                .toggleStyle(.switch)
+                if store.enabled { SpawnpointPermissionRow() }
+            }
+            Card {
+                Text("Screens").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
+                ForEach(sp.screens) { s in
+                    HStack(spacing: 8) {
+                        Image(systemName: s.isBuiltIn ? "laptopcomputer" : "display")
+                            .frame(width: 20).foregroundStyle(.secondary)
+                        Text(s.name).font(.system(size: 13)).lineLimit(1)
+                    }
+                }
+                if sp.screens.count < 2 {
+                    Text("Only one screen is connected. Spawnpoint starts working as soon as you connect another.")
+                        .font(.system(size: 11)).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Card {
+                Text("Recently moved").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
+                if sp.recent.isEmpty {
+                    Text("Nothing yet").font(.system(size: 12)).foregroundStyle(.secondary)
+                }
+                ForEach(Array(sp.recent.enumerated()), id: \.offset) { _, line in
+                    Text(line).font(.system(size: 12)).lineLimit(1).truncationMode(.middle)
+                }
+                Button(action: openSettings) {
+                    Label("Apps to leave alone and more…", systemImage: "slider.horizontal.3")
+                        .font(.system(size: 12))
+                }
+                .buttonStyle(.link)
+            }
+        }
+    }
+}
+
+/// Whether Robobuddy may move other apps' windows, with a button to fix it.
+struct SpawnpointPermissionRow: View {
+    @ObservedObject var sp = Spawnpoint.shared
+
+    var body: some View {
+        if sp.trusted {
+            Label("Accessibility permission is on", systemImage: "checkmark.circle.fill")
+                .font(.system(size: 12, weight: .semibold)).foregroundStyle(.green)
+        } else {
+            VStack(alignment: .leading, spacing: 6) {
+                Label(sp.wasTrusted
+                      ? "macOS turned off Robobuddy's Accessibility permission (this happens after each update)"
+                      : "Needs Accessibility permission to move windows",
+                      systemImage: "exclamationmark.circle.fill")
+                    .font(.system(size: 12, weight: .semibold)).foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 10) {
+                    Button(sp.wasTrusted ? "Fix" : "Allow…") {
+                        if sp.wasTrusted { sp.fixPermission() } else { sp.askForPermission() }
+                    }
+                    .controlSize(.small)
+                    Button("Open Accessibility Settings") { Spawnpoint.openAccessibilitySettings() }
+                        .buttonStyle(.link)
+                        .font(.system(size: 12))
+                }
+            }
         }
     }
 }

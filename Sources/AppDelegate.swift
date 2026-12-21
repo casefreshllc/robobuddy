@@ -23,6 +23,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         let launchKey = LaunchKeyStore.shared
         let switchboard = SwitchboardStore.shared
+        // Spawnpoint: watches for apps opening (no prompts during the build's self-test).
+        Spawnpoint.shared.start(askIfNeeded: !isSelfTest)
 
         if isSelfTest {
             launchKey.applyHotkeys()
