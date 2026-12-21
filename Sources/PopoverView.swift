@@ -351,7 +351,7 @@ struct LightsOutTab: View {
     }
 }
 
-/// The lid, the external screens, what happened last, and a button to try it.
+/// The lid, the external screens, and what happened last.
 struct LightsOutStatus: View {
     @ObservedObject var lo = LightsOut.shared
     var compact = false
@@ -370,9 +370,6 @@ struct LightsOutStatus: View {
                 Text(lo.lastEvent).font(.system(size: 11)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Button("Try it: turn the screens off now") { lo.sleepScreensNow() }
-                .controlSize(.small)
-                .help("Turns the screens off like closing the lid would. Move the mouse or press a key to wake them.")
         }
         if compact { Card { rows } } else { rows }
     }

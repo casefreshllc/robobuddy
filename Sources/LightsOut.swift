@@ -185,11 +185,6 @@ final class LightsOut: ObservableObject {
         }
     }
 
-    /// The "try it" button: turns the screens off now (moving the mouse wakes them).
-    func sleepScreensNow() {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { Self.pmset("displaysleepnow") }
-    }
-
     // MARK: macOS
 
     static func readLidClosed() -> Bool? {

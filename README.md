@@ -38,7 +38,7 @@ Robobuddy replaces two earlier apps, **LaunchKey** and **Switchboard**, and brin
 - Pick what happens: **Screens off** (the Mac keeps running, so downloads and music carry on) or **Mac sleeps**. Opening the lid brings everything back.
 - A USB-C monitor keeps charging the Mac while its screen is off. Robobuddy never touches power. If your Mac stops charging, turn on the monitor's own "charging while off" setting (on Dell monitors: Personalize → USB-C Charging → On in Off Mode).
 - If a screen wakes up by itself while the lid is still closed, Robobuddy turns it off again. Wake it with an external keyboard or mouse and it stays on until you open and close the lid again.
-- **Panel:** turn it on or off, choose Screens off or Mac sleeps, see the lid and your screens, and try it.
+- **Panel:** turn it on or off, choose Screens off or Mac sleeps, and see the lid and your screens.
 - **Settings:** how long to wait after the lid closes, and whether to keep the screens dark.
 - Needs no permissions.
 
