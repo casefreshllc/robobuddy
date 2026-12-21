@@ -5,7 +5,7 @@ import SwiftUI
 import AppKit
 
 enum SettingsPage: String, CaseIterable, Identifiable {
-    case general, launchKey, switchboard, spawnpoint
+    case general, launchKey, switchboard, spawnpoint, lightsOut
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -13,6 +13,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .launchKey: return "LaunchKey"
         case .switchboard: return "Switchboard"
         case .spawnpoint: return "Spawnpoint"
+        case .lightsOut: return "Lights Out"
         }
     }
     var symbol: String {
@@ -21,6 +22,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .launchKey: return "keyboard"
         case .switchboard: return "arrow.triangle.branch"
         case .spawnpoint: return "display.2"
+        case .lightsOut: return "moon.zzz"
         }
     }
     init(_ f: Feature) {
@@ -28,6 +30,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .launchKey: self = .launchKey
         case .switchboard: self = .switchboard
         case .spawnpoint: self = .spawnpoint
+        case .lightsOut: self = .lightsOut
         }
     }
 }
@@ -78,6 +81,7 @@ struct SettingsView: View {
                 case .launchKey: LaunchKeySettings()
                 case .switchboard: SwitchboardSettings()
                 case .spawnpoint: SpawnpointSettings()
+                case .lightsOut: LightsOutSettings()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -497,6 +501,65 @@ struct SpawnpointSettings: View {
                 • A keyboard shortcut or anything else: the screen of the window you were working in.
 
                 Windows already on that screen aren't touched and full-screen windows are left alone. A moved window keeps its size and its place on the screen, and a window that filled the old screen fills the new one. Nothing happens with only one screen connected.
+                """)
+                .font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+// MARK: - Lights Out
+
+struct LightsOutSettings: View {
+    @ObservedObject var store = LightsOutStore.shared
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Turn off the external screen when I close the lid", isOn: $store.enabled)
+                Picker("When the lid closes", selection: $store.action) {
+                    ForEach(LightsOutAction.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.radioGroup)
+                .disabled(!store.enabled)
+                Picker("Wait after closing the lid", selection: $store.delay) {
+                    ForEach(LightsOutStore.delays, id: \.self) { d in
+                        Text(d == 0 ? "No wait" : "\(Int(d)) seconds").tag(d)
+                    }
+                }
+                .disabled(!store.enabled)
+                Toggle("Keep the screens dark while the lid stays closed", isOn: $store.keepDark)
+                    .disabled(!store.enabled || store.action != .displaySleep)
+            } header: {
+                Text("Lights Out")
+            } footer: {
+                Text("If a screen wakes up by itself while the lid is closed (an app or a notification), Robobuddy turns it off again. If you wake it with an external keyboard or mouse, it stays on until you open and close the lid again.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+
+            Section("Right now") {
+                LightsOutStatus()
+            }
+
+            Section("Charging") {
+                Text("""
+                Robobuddy never touches power. A USB-C monitor keeps charging your Mac while its screen is off.
+
+                If your Mac stops charging when the screen goes dark, look in the monitor's own menu for a charging setting. On Dell monitors it's Personalize → USB-C Charging → On in Off Mode.
+                """)
+                .font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Section("How it works") {
+                Text("""
+                Normally, closing the lid with an external screen connected keeps the Mac going on the external screen ("clamshell mode"). With Lights Out on, Robobuddy notices the lid closing and then:
+                • Screens off: the screens go to sleep and the Mac keeps running, so downloads and music carry on.
+                • Mac sleeps: the whole Mac goes to sleep, like a laptop with nothing plugged in.
+
+                Opening the lid brings everything back. Nothing happens when no external screen is connected, because the Mac sleeps by itself then.
                 """)
                 .font(.callout).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

@@ -4,8 +4,9 @@
 //
 // Timeline (seconds after launch), matched by the screenshots in .github/workflows/build.yml:
 //   1  panel, LaunchKey tab        4  panel, Switchboard tab      7  panel, Spawnpoint tab
-//   10 Settings → General          13 Settings → LaunchKey        16 Settings → Switchboard
-//   19 Settings → Spawnpoint       22 report written, app quits
+//   10 panel, Lights Out tab       13 Settings → General          16 Settings → LaunchKey
+//   19 Settings → Switchboard      22 Settings → Spawnpoint       25 Settings → Lights Out
+//   28 report written, app quits
 
 import AppKit
 
@@ -27,15 +28,18 @@ enum SelfTest {
         at(5.5) { report["popover_still_shown_after_tab_switch"] = app.popoverShown }
         at(7) { PopoverState.shared.tab = .spawnpoint }
         at(8.5) { report["popover_shown_spawnpoint_tab"] = app.popoverShown }
-        at(10) {
+        at(10) { PopoverState.shared.tab = .lightsOut }
+        at(11.5) { report["popover_shown_lightsout_tab"] = app.popoverShown }
+        at(13) {
             app.closePopover()
             app.showSettings(.general)
         }
-        at(11.5) { report["settings_window_shown"] = NSApp.windows.contains { $0.title == "Robobuddy Settings" && $0.isVisible } }
-        at(13) { SettingsState.shared.page = .launchKey }
-        at(16) { SettingsState.shared.page = .switchboard }
-        at(19) { SettingsState.shared.page = .spawnpoint }
-        at(22) {
+        at(14.5) { report["settings_window_shown"] = NSApp.windows.contains { $0.title == "Robobuddy Settings" && $0.isVisible } }
+        at(16) { SettingsState.shared.page = .launchKey }
+        at(19) { SettingsState.shared.page = .switchboard }
+        at(22) { SettingsState.shared.page = .spawnpoint }
+        at(25) { SettingsState.shared.page = .lightsOut }
+        at(28) {
             report["version"] = AppInfo.version
             report["menu_bar_icon"] = app.hasMenuBarIcon
             report["app_icon_in_bundle"] = Bundle.main.url(forResource: "AppIcon", withExtension: "icns") != nil
@@ -45,6 +49,9 @@ enum SelfTest {
             report["routing"] = routingChecks()
             report["spawnpoint_relocate"] = Spawnpoint.selfTestChecks()
             report["spawnpoint_screens"] = Spawnpoint.shared.screens.count
+            report["lightsout_checks"] = LightsOut.selfTestChecks()
+            report["lightsout_lid"] = LightsOut.shared.lidClosed.map { $0 ? "closed" : "open" } ?? "no lid"
+            report["lightsout_external_screens"] = LightsOut.shared.externalScreens
             report["update_version_checks"] = [
                 "1.0.1 newer than 1.0.0": Updater.isNewer("1.0.1", than: "1.0.0"),
                 "1.10.0 newer than 1.9.9": Updater.isNewer("1.10.0", than: "1.9.9"),

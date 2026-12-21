@@ -6,7 +6,7 @@ import SwiftUI
 import AppKit
 
 enum Feature: String, CaseIterable, Identifiable {
-    case launchKey, switchboard, spawnpoint
+    case launchKey, switchboard, spawnpoint, lightsOut
     var id: String { rawValue }
 
     var title: String {
@@ -14,6 +14,7 @@ enum Feature: String, CaseIterable, Identifiable {
         case .launchKey: return "LaunchKey"
         case .switchboard: return "Switchboard"
         case .spawnpoint: return "Spawnpoint"
+        case .lightsOut: return "Lights Out"
         }
     }
 
@@ -22,6 +23,7 @@ enum Feature: String, CaseIterable, Identifiable {
         case .launchKey: return "keyboard"
         case .switchboard: return "arrow.triangle.branch"
         case .spawnpoint: return "display.2"
+        case .lightsOut: return "moon.zzz"
         }
     }
 
@@ -30,6 +32,7 @@ enum Feature: String, CaseIterable, Identifiable {
         case .launchKey: return "LaunchKey: open apps with keyboard shortcuts"
         case .switchboard: return "Switchboard: open files in the right app by name"
         case .spawnpoint: return "Spawnpoint: open windows on the screen you opened the app from"
+        case .lightsOut: return "Lights Out: turn off the external screen when you close the lid"
         }
     }
 }
@@ -61,6 +64,7 @@ struct PopoverView: View {
                 case .launchKey: LaunchKeyTab(close: close, openSettings: { openSettings(.launchKey) })
                 case .switchboard: SwitchboardTab(openSettings: { openSettings(.switchboard) })
                 case .spawnpoint: SpawnpointTab(openSettings: { openSettings(.spawnpoint) })
+                case .lightsOut: LightsOutTab(openSettings: { openSettings(.lightsOut) })
                 }
             }
             .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -305,6 +309,87 @@ struct RouteResult: View {
         HStack(spacing: 8) {
             Image(nsImage: AppRef.icon(path)).resizable().frame(width: 18, height: 18)
             Text(text).font(.system(size: 12))
+        }
+    }
+}
+
+// MARK: - Lights Out tab
+
+struct LightsOutTab: View {
+    @ObservedObject var lo = LightsOut.shared
+    @ObservedObject var store = LightsOutStore.shared
+    var openSettings: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionTitle(text: "Lights Out")
+            Card {
+                Toggle(isOn: $store.enabled) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Turn off the external screen when I close the lid").font(.system(size: 13))
+                        Text("A USB-C monitor keeps charging your Mac.")
+                            .font(.system(size: 11)).foregroundStyle(.secondary)
+                    }
+                }
+                .toggleStyle(.switch)
+                if store.enabled {
+                    Picker("", selection: $store.action) {
+                        ForEach(LightsOutAction.allCases) { Text($0.short).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .help(store.action.title)
+                }
+            }
+            LightsOutStatus(compact: true)
+            Button(action: openSettings) {
+                Label("Wait time and more…", systemImage: "slider.horizontal.3")
+                    .font(.system(size: 12))
+            }
+            .buttonStyle(.link)
+        }
+    }
+}
+
+/// The lid, the external screens, what happened last, and a button to try it.
+struct LightsOutStatus: View {
+    @ObservedObject var lo = LightsOut.shared
+    var compact = false
+
+    var body: some View {
+        let rows = VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: "laptopcomputer").frame(width: 20).foregroundStyle(.secondary)
+                Text(lidText).font(.system(size: 13))
+            }
+            HStack(spacing: 8) {
+                Image(systemName: "display").frame(width: 20).foregroundStyle(.secondary)
+                Text(screensText).font(.system(size: 13))
+            }
+            if !lo.lastEvent.isEmpty {
+                Text(lo.lastEvent).font(.system(size: 11)).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Button("Try it: turn the screens off now") { lo.sleepScreensNow() }
+                .controlSize(.small)
+                .help("Turns the screens off like closing the lid would. Move the mouse or press a key to wake them.")
+        }
+        if compact { Card { rows } } else { rows }
+    }
+
+    private var lidText: String {
+        switch lo.lidClosed {
+        case .some(true): return "Lid closed"
+        case .some(false): return "Lid open"
+        case .none: return "This Mac has no lid"
+        }
+    }
+
+    private var screensText: String {
+        switch lo.externalScreens {
+        case 0: return "No external screen connected"
+        case 1: return "1 external screen"
+        default: return "\(lo.externalScreens) external screens"
         }
     }
 }

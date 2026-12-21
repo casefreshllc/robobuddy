@@ -32,6 +32,16 @@ Robobuddy replaces two earlier apps, **LaunchKey** and **Switchboard**, and brin
 - **Settings:** choose apps to leave alone, and whether already-open apps count.
 - Needs **Accessibility** permission (System Settings → Privacy & Security → Accessibility) to move other apps' windows. Because Robobuddy isn't signed by Apple, macOS forgets this permission after each update; Robobuddy says so and its **Fix** button asks again.
 
+### Lights Out: close the lid, the external screen goes dark
+
+- Normally, closing a MacBook's lid with an external screen connected keeps the Mac going on that screen ("clamshell mode"). With Lights Out, closing the lid turns the external screen off too.
+- Pick what happens: **Screens off** (the Mac keeps running, so downloads and music carry on) or **Mac sleeps**. Opening the lid brings everything back.
+- A USB-C monitor keeps charging the Mac while its screen is off. Robobuddy never touches power. If your Mac stops charging, turn on the monitor's own "charging while off" setting (on Dell monitors: Personalize → USB-C Charging → On in Off Mode).
+- If a screen wakes up by itself while the lid is still closed, Robobuddy turns it off again. Wake it with an external keyboard or mouse and it stays on until you open and close the lid again.
+- **Panel:** turn it on or off, choose Screens off or Mac sleeps, see the lid and your screens, and try it.
+- **Settings:** how long to wait after the lid closes, and whether to keep the screens dark.
+- Needs no permissions.
+
 ## 1-click updates
 
 When a new version is out, the panel shows **Update**. Click it, and Robobuddy downloads the new version, checks its fingerprint, closes, replaces itself and opens again. Your settings are kept. You can also use **Settings → General → Check for Updates**.
