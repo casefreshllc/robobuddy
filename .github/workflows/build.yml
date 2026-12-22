@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   mac:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 30
     outputs:
       version: ${{ steps.ver.outputs.version }}
