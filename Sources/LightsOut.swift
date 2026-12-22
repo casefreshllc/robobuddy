@@ -4,7 +4,7 @@
 //
 // How it works: macOS reports whether the lid is closed (AppleClamshellState on IOPMrootDomain).
 // Robobuddy checks it whenever the screens change (closing the lid takes the built-in screen
-// away) and once a second as a backup. When the lid goes from open to closed and an external
+// away) and four times a second as a backup. When the lid goes from open to closed and an external
 // screen is connected, it waits a moment, then either puts the screens to sleep
 // (`pmset displaysleepnow`, the Mac keeps running) or puts the Mac to sleep (`pmset sleepnow`).
 // Neither needs a password or any permission. Opening the lid wakes everything as usual.
@@ -47,7 +47,8 @@ final class LightsOutStore: ObservableObject {
     @Published var delay: Double {
         didSet { UserDefaults.standard.set(delay, forKey: "lightsout.delay") }
     }
-    /// If something wakes the screens by itself while the lid is still closed, turn them off again.
+    /// While the lid stays closed, turn the screens off again if anything wakes them (a key or the
+    /// mouse on an external keyboard included), or put the Mac back to sleep.
     @Published var keepDark: Bool {
         didSet { UserDefaults.standard.set(keepDark, forKey: "lightsout.keepDark") }
     }
@@ -98,10 +99,11 @@ final class LightsOut: ObservableObject {
                 self?.check()
             })
         let ws = NSWorkspace.shared.notificationCenter
+        // A screen waking (from a key, the mouse or anything else) is checked straight away.
         for name in [NSWorkspace.didWakeNotification, NSWorkspace.screensDidWakeNotification] {
             observers.append(ws.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in self?.check() })
         }
-        let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.check() }
+        let t = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in self?.check() }
         RunLoop.main.add(t, forMode: .common)
         timer = t
     }
@@ -152,37 +154,29 @@ final class LightsOut: ObservableObject {
 
     private func perform(_ action: LightsOutAction, reason: String) {
         let time = DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .short)
-        switch action {
-        case .displaySleep:
-            lastEvent = "\(reason) at \(time): screens turned off"
-            keepingDark = store.keepDark
-            sleepScreens()
-        case .systemSleep:
-            lastEvent = "\(reason) at \(time): Mac put to sleep"
-            keepingDark = false
-            if acts { Self.pmset("sleepnow") }
-        }
+        lastEvent = "\(reason) at \(time): " + (action == .displaySleep ? "screens turned off" : "Mac put to sleep")
+        keepingDark = store.keepDark
+        goDark(action)
     }
 
-    private func sleepScreens() {
+    private func goDark(_ action: LightsOutAction) {
         darkenedAt = Date()
-        if acts { Self.pmset("displaysleepnow") }
+        guard acts else { return }
+        Self.pmset(action == .displaySleep ? "displaysleepnow" : "sleepnow")
     }
 
-    /// While the lid stays closed: if a screen woke up by itself (an app or a notification),
-    /// turn it off again. If you woke it (a key or the mouse on an external keyboard), leave it on
-    /// until the lid is opened and closed again.
+    /// While the lid stays closed, the screens stay dark: if anything wakes them, including a
+    /// key or the mouse on an external keyboard, Robobuddy turns them off again (or puts the Mac
+    /// back to sleep) right away. macOS wakes the screens before any app hears about the key,
+    /// so this can't stop the wake itself, but it undoes it within about half a second, usually
+    /// before the monitor has come out of standby far enough to show anything.
     private func keepDark() {
-        guard lidClosed == true, store.enabled, store.action == .displaySleep else { keepingDark = false; return }
-        guard Date().timeIntervalSince(darkenedAt) > 5 else { return }
+        guard lidClosed == true, store.enabled, store.keepDark else { keepingDark = false; return }
+        // Give the last "go dark" a moment to take effect (going to sleep takes the Mac a few seconds).
+        guard Date().timeIntervalSince(darkenedAt) > (store.action == .systemSleep ? 5 : 0.75) else { return }
         let awake = Self.externalDisplays().contains { CGDisplayIsAsleep($0) == 0 }
         guard awake else { return }
-        if Self.secondsSinceInput() < 5 {
-            keepingDark = false
-            lastEvent = "You woke the screens, so they stay on until you open and close the lid again"
-        } else {
-            sleepScreens()
-        }
+        goDark(store.action)
     }
 
     // MARK: macOS
@@ -202,12 +196,6 @@ final class LightsOut: ObservableObject {
         var count: UInt32 = 0
         guard CGGetOnlineDisplayList(UInt32(ids.count), &ids, &count) == .success else { return [] }
         return ids.prefix(Int(count)).filter { CGDisplayIsBuiltin($0) == 0 }
-    }
-
-    static func secondsSinceInput() -> Double {
-        let types: [CGEventType] = [.keyDown, .flagsChanged, .mouseMoved, .leftMouseDown, .rightMouseDown,
-                                    .otherMouseDown, .scrollWheel, .leftMouseDragged]
-        return types.map { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) }.min() ?? .infinity
     }
 
     private static func pmset(_ arg: String) {

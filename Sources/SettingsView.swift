@@ -531,11 +531,11 @@ struct LightsOutSettings: View {
                 }
                 .disabled(!store.enabled)
                 Toggle("Keep the screens dark while the lid stays closed", isOn: $store.keepDark)
-                    .disabled(!store.enabled || store.action != .displaySleep)
+                    .disabled(!store.enabled)
             } header: {
                 Text("Lights Out")
             } footer: {
-                Text("If a screen wakes up by itself while the lid is closed (an app or a notification), Robobuddy turns it off again. If you wake it with an external keyboard or mouse, it stays on until you open and close the lid again.")
+                Text("While the lid is closed, moving an external mouse, pressing a key or a notification can wake the screens (or the Mac). With this on, Robobuddy turns them off again (or puts the Mac back to sleep) within about half a second, usually before the monitor shows anything. Open the lid to use the Mac again, or turn this off to use it with the lid closed.")
                     .font(.caption).foregroundStyle(.secondary)
             }
 
