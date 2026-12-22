@@ -1,0 +1,51 @@
+{
+  "activation_policy_accessory_after_close" : true,
+  "activation_policy_regular_with_settings_open" : true,
+  "app_icon_in_bundle" : true,
+  "hotkeys_failed" : [
+
+  ],
+  "hotkeys_registered" : 1,
+  "launchkey_apps" : [
+    "Calculator ⌃⌥C"
+  ],
+  "lightsout_checks" : {
+    "closing the lid with an external screen acts" : true,
+    "closing with no external screen does nothing" : true,
+    "lid already closed at start does nothing" : true,
+    "no lid does nothing" : true,
+    "opening does nothing" : true,
+    "staying closed does nothing" : true,
+    "turned off does nothing" : true
+  },
+  "lightsout_external_screens" : 0,
+  "lightsout_lid" : "no lid",
+  "menu_bar_icon" : true,
+  "popover_shown" : true,
+  "popover_shown_lightsout_tab" : true,
+  "popover_shown_spawnpoint_tab" : true,
+  "popover_still_shown_after_tab_switch" : true,
+  "routing" : {
+    "Benchy (U1).3mf" : "rule (U1) -> Preview",
+    "Bracket (prusaxl).3MF" : "rule (PrusaXL) -> TextEdit",
+    "Disabled (Off).3mf" : "fallback -> Preview",
+    "photo (U1).jpg" : "ignored",
+    "Plain part.3mf" : "fallback -> Preview"
+  },
+  "settings_window_shown" : true,
+  "spawnpoint_relocate" : {
+    "centered stays centered" : true,
+    "full window fills new screen" : true,
+    "too big shrinks to fit" : true,
+    "top-left stays top-left" : true
+  },
+  "spawnpoint_screens" : 1,
+  "update_url" : "https:\/\/github.com\/casefreshllc\/robobuddy\/releases\/latest\/download\/latest.json",
+  "update_version_checks" : {
+    "1.0.0 not newer than 1.0.0" : true,
+    "1.0.1 newer than 1.0.0" : true,
+    "1.10.0 newer than 1.9.9" : true,
+    "v2.0 newer than 1.9" : true
+  },
+  "version" : "1.2.3"
+}
