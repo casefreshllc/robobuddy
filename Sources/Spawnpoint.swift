@@ -27,6 +27,10 @@ final class SpawnpointStore: ObservableObject {
     @Published var includeReopen: Bool {
         didSet { UserDefaults.standard.set(includeReopen, forKey: "spawnpoint.reopen") }
     }
+    /// A minimized window brought back by clicking the Dock comes to the screen where you clicked.
+    @Published var includeUnminimize: Bool {
+        didSet { UserDefaults.standard.set(includeUnminimize, forKey: "spawnpoint.unminimize") }
+    }
     /// Apps whose windows Spawnpoint never moves (paths to .app bundles).
     @Published var excludedApps: [String] {
         didSet { UserDefaults.standard.set(excludedApps, forKey: "spawnpoint.excluded") }
@@ -36,6 +40,7 @@ final class SpawnpointStore: ObservableObject {
         let d = UserDefaults.standard
         enabled = d.object(forKey: "spawnpoint.enabled") as? Bool ?? true
         includeReopen = d.object(forKey: "spawnpoint.reopen") as? Bool ?? true
+        includeUnminimize = d.object(forKey: "spawnpoint.unminimize") as? Bool ?? true
         excludedApps = d.stringArray(forKey: "spawnpoint.excluded") ?? []
     }
 
@@ -74,6 +79,10 @@ final class Spawnpoint: ObservableObject {
     private var trustTimer: Timer?
 
     private var lastClick: (point: NSPoint, time: Date)?
+    private var lastClickOnDock = false
+    /// One observer per open app, telling us when one of its windows comes back from the Dock.
+    private var minimizeObservers: [pid_t: AXObserver] = [:]
+    private var minimizeAttempts: [pid_t: Int] = [:]
     private var lastLauncher: (rect: CGRect, name: String, time: Date)?
     private var launcherVisibleSince: Date?
     private var currentFront: pid_t?
@@ -110,12 +119,13 @@ final class Spawnpoint: ObservableObject {
         observers.append(ws.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) { [weak self] n in
             if let app = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication {
                 self?.watches[app.processIdentifier]?.finish()
+                self?.stopWatchingMinimizing(app.processIdentifier)
             }
         })
 
         // Clicks anywhere (the Dock, Finder, Launchpad, links). Mouse clicks need no extra permission.
-        clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] _ in
-            self?.lastClick = (NSEvent.mouseLocation, Date())
+        clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] e in
+            self?.recordClick(left: e.type == .leftMouseDown)
         }
 
         let poll = Timer(timeInterval: 0.2, repeats: true) { [weak self] _ in self?.pollLaunchers() }
@@ -141,6 +151,7 @@ final class Spawnpoint: ObservableObject {
             wasTrusted = true
             UserDefaults.standard.set(true, forKey: "spawnpoint.wasTrusted")
         }
+        watchMinimizingInAllApps()
     }
 
     /// Shows macOS's "Robobuddy would like to control this computer" prompt, and the list in System Settings.
@@ -318,6 +329,71 @@ final class Spawnpoint: ObservableObject {
         watch.start(ignoreExisting: ignoreExisting)
     }
 
+    // MARK: Minimized windows coming back from the Dock
+
+    private func recordClick(left: Bool) {
+        let p = NSEvent.mouseLocation
+        lastClick = (p, Date())
+        lastClickOnDock = left && isWorking && SpawnpointStore.shared.includeUnminimize && Self.isDock(atPoint: p)
+    }
+
+    /// Whether the Dock is what's under a point (Cocoa coordinates).
+    static func isDock(atPoint p: NSPoint) -> Bool {
+        let h = NSScreen.screens.first?.frame.height ?? 0
+        let sys = AXUIElementCreateSystemWide()
+        AXUIElementSetMessagingTimeout(sys, 0.2)
+        var el: AXUIElement?
+        guard AXUIElementCopyElementAtPosition(sys, Float(p.x), Float(h - p.y), &el) == .success, let el else { return false }
+        var pid: pid_t = 0
+        guard AXUIElementGetPid(el, &pid) == .success else { return false }
+        return NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == "com.apple.dock"
+    }
+
+    /// Starts listening to every open app for windows coming back from the Dock. Runs every
+    /// couple of seconds, so newly opened apps are picked up too.
+    private func watchMinimizingInAllApps() {
+        guard trusted, SpawnpointStore.shared.enabled, SpawnpointStore.shared.includeUnminimize else { return }
+        for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular {
+            watchMinimizing(app.processIdentifier)
+        }
+    }
+
+    private func watchMinimizing(_ pid: pid_t) {
+        guard pid != getpid(), minimizeObservers[pid] == nil else { return }
+        // An app that's still starting up refuses; try a few times, then leave it be.
+        let tries = minimizeAttempts[pid, default: 0]
+        guard tries < 5 else { return }
+        minimizeAttempts[pid] = tries + 1
+        var obs: AXObserver?
+        guard AXObserverCreate(pid, spawnpointWindowDeminiaturized, &obs) == .success, let obs else { return }
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.5)
+        guard AXObserverAddNotification(obs, app, kAXWindowDeminiaturizedNotification as CFString, nil) == .success else { return }
+        CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(obs), .commonModes)
+        minimizeObservers[pid] = obs
+    }
+
+    private func stopWatchingMinimizing(_ pid: pid_t) {
+        minimizeAttempts[pid] = nil
+        guard let obs = minimizeObservers.removeValue(forKey: pid) else { return }
+        CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(obs), .commonModes)
+    }
+
+    /// A minimized window just came back. If that was a click on the Dock, bring it to that screen.
+    fileprivate func windowDeminiaturized(_ w: AXUIElement) {
+        guard isWorking, SpawnpointStore.shared.includeUnminimize, lastClickOnDock,
+              let c = lastClick, Date().timeIntervalSince(c.time) < 2,
+              let target = Self.display(forPoint: c.point) else { return }
+        var pid: pid_t = 0
+        if AXUIElementGetPid(w, &pid) == .success, let url = NSRunningApplication(processIdentifier: pid)?.bundleURL,
+           SpawnpointStore.shared.isExcluded(url) { return }
+        AXUIElementSetMessagingTimeout(w, 0.5)
+        // Again a few times: the window is still animating out of the Dock at first.
+        for delay in [0.0, 0.3, 0.8, 1.5] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { Spawnpoint.moveIfNeeded(w, to: target) }
+        }
+    }
+
     // MARK: Moving a window
 
     static func isMovable(_ w: AXUIElement) -> Bool {
@@ -385,6 +461,11 @@ final class Spawnpoint: ObservableObject {
 }
 
 // MARK: - Watching one app for new windows
+
+private func spawnpointWindowDeminiaturized(_ observer: AXObserver, _ element: AXUIElement,
+                                           _ notification: CFString, _ refcon: UnsafeMutableRawPointer?) {
+    Spawnpoint.shared.windowDeminiaturized(element)
+}
 
 private func spawnpointWindowCreated(_ observer: AXObserver, _ element: AXUIElement,
                                      _ notification: CFString, _ refcon: UnsafeMutableRawPointer?) {

@@ -459,6 +459,9 @@ struct SpawnpointSettings: View {
                 Toggle("Also when an app that's already open makes a new window from the Dock or Spotlight",
                        isOn: $store.includeReopen)
                     .disabled(!store.enabled)
+                Toggle("Minimized windows come back on the screen where you click the Dock",
+                       isOn: $store.includeUnminimize)
+                    .disabled(!store.enabled)
                 SpawnpointPermissionRow()
             } header: {
                 Text("Spawnpoint")
@@ -499,6 +502,7 @@ struct SpawnpointSettings: View {
                 • Spotlight (or Raycast or Alfred): the screen it was showing on.
                 • A click (the Dock, Finder, Launchpad, a link): the screen you clicked on.
                 • A keyboard shortcut or anything else: the screen of the window you were working in.
+                • A minimized window you click in the Dock: the screen where you clicked the Dock.
 
                 Windows already on that screen aren't touched and full-screen windows are left alone. A moved window keeps its size and its place on the screen, and a window that filled the old screen fills the new one. Nothing happens with only one screen connected.
                 """)

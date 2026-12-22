@@ -26,6 +26,7 @@ Robobuddy replaces two earlier apps, **LaunchKey** and **Switchboard**, and brin
 ### Spawnpoint: windows open on the screen you opened the app from
 
 - With more than one screen (say your laptop and an external display), an app's window opens on the screen you opened it from: the Dock you clicked, the screen Spotlight was showing on (Raycast and Alfred work too), or the Finder window you double-clicked in. Opened with a keyboard shortcut, it opens on the screen of the window you were working in.
+- A minimized window you bring back by clicking the Dock (its thumbnail or its app's icon) comes back on the screen where you clicked, not the one you minimized it on. You can turn this part off.
 - An app that's already open counts too when it makes a new window right after a Dock click or Spotlight (a browser with no windows open, Finder). You can turn this part off.
 - A moved window keeps its size and its place on the screen (shrunk if the new screen is smaller), and a window that filled the old screen fills the new one. Windows already on the right screen and full-screen windows are left alone.
 - **Panel:** turn it on or off, see the permission status, and your screens.
